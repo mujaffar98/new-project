@@ -1,0 +1,428 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  FACULTY
+  ADMIN
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum AssignmentType {
+  HOMEWORK
+  QUIZ
+  EXAM
+  PROJECT
+  PRACTICAL
+}
+
+enum NoticeType {
+  GENERAL
+  ACADEMIC
+  ADMINISTRATIVE
+  EMERGENCY
+}
+
+enum EventType {
+  ACADEMIC
+  CULTURAL
+  SPORTS
+  ADMINISTRATIVE
+}
+
+enum FeeType {
+  TUITION
+  LABORATORY
+  LIBRARY
+  SPORTS
+  TRANSPORTATION
+  MISCELLANEOUS
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  OVERDUE
+  WAIVED
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model User {
+  id                String    @id @default(uuid())
+  email             String    @unique
+  password          String
+  firstName         String
+  lastName          String
+  middleName        String?
+  dateOfBirth       DateTime?
+  gender            Gender?
+  phone             String?
+  address           String?
+  profileImageUrl   String?
+  role              UserRole  @default(STUDENT)
+  isActive          Boolean   @default(true)
+  isEmailVerified   Boolean   @default(false)
+  lastLoginAt       DateTime?
+  refreshToken      String?
+  resetPasswordToken String?
+  resetPasswordExpires DateTime?
+  emailVerificationToken String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  // Student specific fields
+  studentId         String?   @unique
+  enrollmentDate    DateTime?
+  graduationDate    DateTime?
+  currentSemester   Int?
+  currentYear       Int?
+  parentId          String?
+  guardianPhone     String?
+  bloodGroup        String?
+  emergencyContact  String?
+
+  // Faculty specific fields
+  facultyId         String?   @unique
+  employeeId        String?   @unique
+  hireDate          DateTime?
+  qualifications    String?
+  specialization    String?
+  officeLocation    String?
+  
+  // Relationships
+  enrollments       Enrollment[]
+  attendanceRecords Attendance[]
+  assignments       Assignment[]
+  marks             Mark[]
+  notices           Notice[]
+  events            Event[]
+  feePayments       FeePayment[]
+  supportTickets    SupportTicket[]
+  notes             Note[]
+  createdAssignments Assignment[] @relation("AssignmentCreator")
+  createdMarks      Mark[]    @relation("MarkCreator")
+  createdNotices    Notice[]  @relation("NoticeCreator")
+  createdEvents     Event[]   @relation("EventCreator")
+  uploadedNotes     Note[]    @relation("NoteUploader")
+  createdTickets    SupportTicket[] @relation("TicketCreator")
+  assignedTickets   SupportTicket[] @relation("TicketAssignee")
+  auditLogs         AuditLog[]
+
+  @@map("users")
+}
+
+model Department {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  code        String   @unique
+  description String?
+  headOfDepartmentId String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  headOfDepartment User?    @relation(fields: [headOfDepartmentId], references: [id])
+  subjects         Subject[]
+  courses          Course[]
+  faculty          User[]   @relation("DepartmentFaculty")
+
+  @@map("departments")
+}
+
+model Subject {
+  id          String   @id @default(uuid())
+  name        String
+  code        String   @unique
+  description String?
+  credits     Int      @default(3)
+  departmentId String
+  semester    Int
+  year        Int
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  department  Department @relation(fields: [departmentId], references: [id])
+  courses     Course[]
+  assignments Assignment[]
+  marks       Mark[]
+  notes       Note[]
+  timetables  Timetable[]
+
+  @@unique([name, departmentId, semester, year])
+  @@map("subjects")
+}
+
+model Course {
+  id           String   @id @default(uuid())
+  name         String
+  code         String   @unique
+  description  String?
+  departmentId String
+  capacity     Int      @default(30)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  department Department @relation(fields: [departmentId], references: [id])
+  enrollments Enrollment[]
+  timetables  Timetable[]
+  assignments Assignment[]
+  notices     Notice[]
+  events      Event[]
+
+  @@map("courses")
+}
+
+model Enrollment {
+  id        String   @id @default(uuid())
+  studentId String
+  courseId  String
+  enrolledAt DateTime @default(now())
+  isActive  Boolean  @default(true)
+  grade     String?
+
+  student User   @relation(fields: [studentId], references: [id])
+  course  Course @relation(fields: [courseId], references: [id])
+  attendance Attendance[]
+  marks    Mark[]
+
+  @@unique([studentId, courseId])
+  @@map("enrollments")
+}
+
+model Timetable {
+  id        String   @id @default(uuid())
+  courseId  String
+  subjectId String
+  dayOfWeek Int      // 0 = Sunday, 1 = Monday, etc.
+  startTime DateTime
+  endTime   DateTime
+  room      String?
+  building  String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  course  Course  @relation(fields: [courseId], references: [id])
+  subject Subject @relation(fields: [subjectId], references: [id])
+  attendance Attendance[]
+
+  @@unique([courseId, subjectId, dayOfWeek, startTime])
+  @@map("timetables")
+}
+
+model Attendance {
+  id           String            @id @default(uuid())
+  studentId    String
+  enrollmentId String?
+  timetableId  String
+  date         DateTime
+  status       AttendanceStatus
+  markedById   String?
+  markedAt     DateTime?
+  remarks      String?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  student   User        @relation(fields: [studentId], references: [id])
+  enrollment Enrollment? @relation(fields: [enrollmentId], references: [id])
+  timetable  Timetable   @relation(fields: [timetableId], references: [id])
+  markedBy   User?       @relation(fields: [markedById], references: [id])
+
+  @@unique([studentId, timetableId, date])
+  @@map("attendance")
+}
+
+model Assignment {
+  id          String         @id @default(uuid())
+  title       String
+  description String
+  type        AssignmentType
+  subjectId   String
+  courseId    String
+  createdById String
+  dueDate     DateTime
+  maxMarks    Int            @default(100)
+  isPublished Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  subject     Subject @relation(fields: [subjectId], references: [id])
+  course      Course  @relation(fields: [courseId], references: [id])
+  createdBy   User    @relation("AssignmentCreator", fields: [createdById], references: [id])
+  marks       Mark[]
+
+  @@map("assignments")
+}
+
+model Mark {
+  id           String   @id @default(uuid())
+  studentId    String
+  assignmentId String
+  enrollmentId String
+  marks        Float
+  maxMarks     Float    @default(100)
+  grade        String?
+  remarks      String?
+  createdById  String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  student    User       @relation(fields: [studentId], references: [id])
+  assignment Assignment @relation(fields: [assignmentId], references: [id])
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id])
+  createdBy  User       @relation("MarkCreator", fields: [createdById], references: [id])
+
+  @@unique([studentId, assignmentId])
+  @@map("marks")
+}
+
+model Notice {
+  id          String     @id @default(uuid())
+  title       String
+  content     String
+  type        NoticeType @default(GENERAL)
+  priority    Int        @default(1) // 1 = Low, 5 = High
+  isPublished Boolean    @default(false)
+  publishedAt DateTime?
+  expiresAt   DateTime?
+  createdById String
+  courseId    String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  createdBy User   @relation("NoticeCreator", fields: [createdById], references: [id])
+  course    Course? @relation(fields: [courseId], references: [id])
+
+  @@map("notices")
+}
+
+model Event {
+  id          String    @id @default(uuid())
+  title       String
+  description String
+  type        EventType @default(ACADEMIC)
+  startDate   DateTime
+  endDate     DateTime
+  location    String?
+  isPublic    Boolean   @default(true)
+  isPublished Boolean   @default(false)
+  createdById String
+  courseId    String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  createdBy User   @relation("EventCreator", fields: [createdById], references: [id])
+  course    Course? @relation(fields: [courseId], references: [id])
+
+  @@map("events")
+}
+
+model FeePayment {
+  id            String        @id @default(uuid())
+  studentId     String
+  type          FeeType
+  amount        Float
+  dueDate       DateTime
+  paidDate      DateTime?
+  status        PaymentStatus @default(PENDING)
+  paymentMethod String?
+  transactionId String?
+  academicYear  String
+  semester      Int
+  remarks       String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  student User @relation(fields: [studentId], references: [id])
+
+  @@unique([studentId, type, academicYear, semester])
+  @@map("fee_payments")
+}
+
+model Note {
+  id           String   @id @default(uuid())
+  title        String
+  description  String?
+  fileUrl      String
+  fileName     String
+  fileSize     Int
+  mimeType     String
+  subjectId    String
+  uploadedById String
+  isPublic     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  subject     Subject @relation(fields: [subjectId], references: [id])
+  uploadedBy  User    @relation("NoteUploader", fields: [uploadedById], references: [id])
+
+  @@map("notes")
+}
+
+model SupportTicket {
+  id          String        @id @default(uuid())
+  title       String
+  description String
+  status      TicketStatus  @default(OPEN)
+  priority    TicketPriority @default(MEDIUM)
+  category    String
+  createdById String
+  assignedToId String?
+  resolvedAt  DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  createdBy  User   @relation("TicketCreator", fields: [createdById], references: [id])
+  assignedTo User?  @relation("TicketAssignee", fields: [assignedToId], references: [id])
+
+  @@map("support_tickets")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String
+  action    String
+  entity    String
+  entityId  String
+  oldValues Json?
+  newValues Json?
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("audit_logs")
+}
