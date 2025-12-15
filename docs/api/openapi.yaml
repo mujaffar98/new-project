@@ -1,0 +1,1700 @@
+openapi: 3.1.0
+info:
+  title: Brahma Valley API
+  version: 1.0.0
+  description: |
+    Comprehensive REST API for Brahma Valley Education Management System.
+    
+    This API provides endpoints for managing students, faculty, administrators,
+    academic operations, attendance, assignments, exams, fees, notices, events,
+    support tickets, and AI chatbot interactions.
+    
+    ## Authentication
+    All endpoints (except login/register) require JWT authentication via Bearer token.
+    
+    ## Authorization
+    Role-based access control (RBAC) enforces permissions:
+    - **Student**: Access own data, submit assignments, view marks
+    - **Faculty**: Manage courses, mark attendance, grade assignments
+    - **Admin**: Full system access, user management
+    - **Super Admin**: Multi-tenant management
+    
+  contact:
+    name: Brahma Valley Support
+    email: support@brahmavalley.edu
+  license:
+    name: Proprietary
+    
+servers:
+  - url: https://api.brahmavalley.edu/v1
+    description: Production server
+  - url: https://staging-api.brahmavalley.edu/v1
+    description: Staging server
+  - url: http://localhost:3000/v1
+    description: Development server
+
+tags:
+  - name: Authentication
+    description: User authentication and authorization
+  - name: Students
+    description: Student management operations
+  - name: Faculty
+    description: Faculty management operations
+  - name: Admins
+    description: Administrator management
+  - name: Departments
+    description: Department operations
+  - name: Courses
+    description: Course management
+  - name: Subjects
+    description: Subject operations
+  - name: Enrollments
+    description: Student course enrollments
+  - name: Timetable
+    description: Class scheduling
+  - name: Attendance
+    description: Attendance tracking
+  - name: Assignments
+    description: Assignment management
+  - name: Exams
+    description: Exam and marks management
+  - name: Notices
+    description: Notice board operations
+  - name: Events
+    description: Event management
+  - name: Fees
+    description: Fee transactions
+  - name: Support
+    description: Support ticket system
+  - name: Chatbot
+    description: AI chatbot interactions
+  - name: Files
+    description: File upload and management
+
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from /auth/login endpoint
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Error message
+        code:
+          type: string
+          description: Error code
+        details:
+          type: object
+          description: Additional error details
+      required:
+        - error
+
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+          minimum: 1
+          default: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+        total:
+          type: integer
+        totalPages:
+          type: integer
+
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        firstName:
+          type: string
+        lastName:
+          type: string
+        phone:
+          type: string
+        profileImageUrl:
+          type: string
+          format: uri
+        role:
+          type: string
+          enum: [student, faculty, admin, super_admin]
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        lastLogin:
+          type: string
+          format: date-time
+      required:
+        - id
+        - email
+        - firstName
+        - lastName
+        - role
+
+    Student:
+      allOf:
+        - $ref: '#/components/schemas/User'
+        - type: object
+          properties:
+            studentId:
+              type: string
+            departmentId:
+              type: string
+              format: uuid
+            courseName:
+              type: string
+            year:
+              type: integer
+              minimum: 1
+              maximum: 6
+            semester:
+              type: integer
+              minimum: 1
+              maximum: 12
+            admissionDate:
+              type: string
+              format: date
+            bloodGroup:
+              type: string
+            address:
+              type: string
+            guardianName:
+              type: string
+            guardianPhone:
+              type: string
+
+    Faculty:
+      allOf:
+        - $ref: '#/components/schemas/User'
+        - type: object
+          properties:
+            employeeId:
+              type: string
+            departmentId:
+              type: string
+              format: uuid
+            designation:
+              type: string
+            qualification:
+              type: string
+            joiningDate:
+              type: string
+              format: date
+            specialization:
+              type: string
+
+    Department:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        headFacultyId:
+          type: string
+          format: uuid
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - code
+        - name
+
+    Course:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        departmentId:
+          type: string
+          format: uuid
+        durationYears:
+          type: integer
+        degreeType:
+          type: string
+        description:
+          type: string
+        isActive:
+          type: boolean
+      required:
+        - id
+        - code
+        - name
+        - durationYears
+
+    Subject:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        courseId:
+          type: string
+          format: uuid
+        year:
+          type: integer
+        semester:
+          type: integer
+        credits:
+          type: integer
+        type:
+          type: string
+          enum: [theory, practical, lab, project]
+        facultyId:
+          type: string
+          format: uuid
+        syllabusUrl:
+          type: string
+          format: uri
+        isActive:
+          type: boolean
+      required:
+        - id
+        - code
+        - name
+        - year
+        - semester
+        - credits
+
+    Attendance:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        sessionId:
+          type: string
+          format: uuid
+        studentId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [present, absent, late, excused]
+        remarks:
+          type: string
+        markedAt:
+          type: string
+          format: date-time
+      required:
+        - id
+        - sessionId
+        - studentId
+        - status
+
+    Assignment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        subjectId:
+          type: string
+          format: uuid
+        facultyId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        assignedDate:
+          type: string
+          format: date
+        dueDate:
+          type: string
+          format: date
+        maxMarks:
+          type: integer
+        attachments:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              url:
+                type: string
+                format: uri
+              size:
+                type: integer
+        isActive:
+          type: boolean
+      required:
+        - id
+        - title
+        - dueDate
+        - maxMarks
+
+    Notice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        content:
+          type: string
+        createdBy:
+          type: string
+          format: uuid
+        priority:
+          type: string
+          enum: [low, normal, high, urgent]
+        targetAudience:
+          type: string
+          enum: [all, students, faculty, department, course, custom]
+        publishDate:
+          type: string
+          format: date
+        expiryDate:
+          type: string
+          format: date
+        attachments:
+          type: array
+          items:
+            type: object
+        isPublished:
+          type: boolean
+      required:
+        - id
+        - title
+        - content
+        - publishDate
+
+    ChatMessage:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        conversationId:
+          type: string
+          format: uuid
+        senderType:
+          type: string
+          enum: [user, bot, admin]
+        message:
+          type: string
+        metadata:
+          type: object
+        confidenceScore:
+          type: number
+          format: float
+        escalatedToAdmin:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+      required:
+        - message
+        - senderType
+
+paths:
+  # ==================== AUTHENTICATION ====================
+  /auth/register:
+    post:
+      tags:
+        - Authentication
+      summary: Register a new user
+      description: Create a new user account (admin-only for faculty/admin roles)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 8
+                firstName:
+                  type: string
+                lastName:
+                  type: string
+                phone:
+                  type: string
+                role:
+                  type: string
+                  enum: [student, faculty, admin]
+              required:
+                - email
+                - password
+                - firstName
+                - lastName
+                - role
+      responses:
+        '201':
+          description: User registered successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+                  accessToken:
+                    type: string
+                  refreshToken:
+                    type: string
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Email already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: User login
+      description: Authenticate user and receive JWT tokens
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+              required:
+                - email
+                - password
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+                  accessToken:
+                    type: string
+                    description: JWT access token (15 min expiry)
+                  refreshToken:
+                    type: string
+                    description: JWT refresh token (7 days expiry)
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/refresh:
+    post:
+      tags:
+        - Authentication
+      summary: Refresh access token
+      description: Get new access token using refresh token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+              required:
+                - refreshToken
+      responses:
+        '200':
+          description: Token refreshed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accessToken:
+                    type: string
+        '401':
+          description: Invalid refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/logout:
+    post:
+      tags:
+        - Authentication
+      summary: Logout user
+      description: Invalidate refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+      responses:
+        '200':
+          description: Logged out successfully
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/change-password:
+    post:
+      tags:
+        - Authentication
+      summary: Change password
+      description: Change user password (requires authentication)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                currentPassword:
+                  type: string
+                newPassword:
+                  type: string
+                  minLength: 8
+              required:
+                - currentPassword
+                - newPassword
+      responses:
+        '200':
+          description: Password changed successfully
+        '401':
+          description: Invalid current password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ==================== STUDENTS ====================
+  /students:
+    get:
+      tags:
+        - Students
+      summary: List students
+      description: Get paginated list of students (Admin/Faculty only)
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: departmentId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: year
+          in: query
+          schema:
+            type: integer
+        - name: semester
+          in: query
+          schema:
+            type: integer
+        - name: search
+          in: query
+          description: Search by name or student ID
+          schema:
+            type: string
+      responses:
+        '200':
+          description: List of students
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Student'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    post:
+      tags:
+        - Students
+      summary: Create student
+      description: Create a new student profile (Admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                firstName:
+                  type: string
+                lastName:
+                  type: string
+                phone:
+                  type: string
+                studentId:
+                  type: string
+                departmentId:
+                  type: string
+                  format: uuid
+                courseName:
+                  type: string
+                year:
+                  type: integer
+                semester:
+                  type: integer
+                admissionDate:
+                  type: string
+                  format: date
+                bloodGroup:
+                  type: string
+                address:
+                  type: string
+                guardianName:
+                  type: string
+                guardianPhone:
+                  type: string
+              required:
+                - email
+                - password
+                - firstName
+                - lastName
+                - studentId
+                - admissionDate
+      responses:
+        '201':
+          description: Student created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        '400':
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /students/{id}:
+    get:
+      tags:
+        - Students
+      summary: Get student by ID
+      description: Retrieve student details (Students can only view their own profile)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Student details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        '404':
+          description: Student not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      tags:
+        - Students
+      summary: Update student
+      description: Update student profile (Admin or self)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                firstName:
+                  type: string
+                lastName:
+                  type: string
+                phone:
+                  type: string
+                address:
+                  type: string
+                bloodGroup:
+                  type: string
+      responses:
+        '200':
+          description: Student updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      tags:
+        - Students
+      summary: Delete student
+      description: Soft delete student (Admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Student deleted
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /students/{id}/attendance:
+    get:
+      tags:
+        - Students
+      summary: Get student attendance
+      description: Retrieve attendance records for a student
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: subjectId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: startDate
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: Attendance records
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Attendance'
+                  summary:
+                    type: object
+                    properties:
+                      totalSessions:
+                        type: integer
+                      present:
+                        type: integer
+                      absent:
+                        type: integer
+                      percentage:
+                        type: number
+                        format: float
+
+  /students/{id}/assignments:
+    get:
+      tags:
+        - Students
+      summary: Get student assignments
+      description: Retrieve assignments for a student
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: subjectId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, submitted, graded]
+      responses:
+        '200':
+          description: Assignments list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Assignment'
+
+  # ==================== FACULTY ====================
+  /faculty:
+    get:
+      tags:
+        - Faculty
+      summary: List faculty
+      description: Get paginated list of faculty members
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: departmentId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: List of faculty
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Faculty'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+
+    post:
+      tags:
+        - Faculty
+      summary: Create faculty
+      description: Create a new faculty member (Admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                firstName:
+                  type: string
+                lastName:
+                  type: string
+                phone:
+                  type: string
+                employeeId:
+                  type: string
+                departmentId:
+                  type: string
+                  format: uuid
+                designation:
+                  type: string
+                qualification:
+                  type: string
+                joiningDate:
+                  type: string
+                  format: date
+                specialization:
+                  type: string
+              required:
+                - email
+                - password
+                - firstName
+                - lastName
+                - employeeId
+                - joiningDate
+      responses:
+        '201':
+          description: Faculty created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Faculty'
+
+  # ==================== ATTENDANCE ====================
+  /attendance/sessions:
+    post:
+      tags:
+        - Attendance
+      summary: Create attendance session
+      description: Create a new attendance session (Faculty only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                subjectId:
+                  type: string
+                  format: uuid
+                sessionDate:
+                  type: string
+                  format: date
+                startTime:
+                  type: string
+                  format: time
+                endTime:
+                  type: string
+                  format: time
+                topicCovered:
+                  type: string
+                sessionType:
+                  type: string
+                  enum: [lecture, practical, lab, tutorial]
+              required:
+                - subjectId
+                - sessionDate
+                - startTime
+                - endTime
+      responses:
+        '201':
+          description: Session created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  subjectId:
+                    type: string
+                    format: uuid
+                  sessionDate:
+                    type: string
+                    format: date
+                  startTime:
+                    type: string
+                  endTime:
+                    type: string
+
+  /attendance/sessions/{sessionId}/mark:
+    post:
+      tags:
+        - Attendance
+      summary: Mark attendance
+      description: Mark attendance for students in a session (Faculty only)
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                records:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      studentId:
+                        type: string
+                        format: uuid
+                      status:
+                        type: string
+                        enum: [present, absent, late, excused]
+                      remarks:
+                        type: string
+              required:
+                - records
+      responses:
+        '200':
+          description: Attendance marked
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  marked:
+                    type: integer
+                  records:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Attendance'
+
+  # ==================== ASSIGNMENTS ====================
+  /assignments:
+    get:
+      tags:
+        - Assignments
+      summary: List assignments
+      description: Get assignments (filtered by role)
+      parameters:
+        - name: subjectId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+      responses:
+        '200':
+          description: Assignments list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Assignment'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+
+    post:
+      tags:
+        - Assignments
+      summary: Create assignment
+      description: Create a new assignment (Faculty only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                subjectId:
+                  type: string
+                  format: uuid
+                title:
+                  type: string
+                description:
+                  type: string
+                dueDate:
+                  type: string
+                  format: date
+                maxMarks:
+                  type: integer
+                attachments:
+                  type: array
+                  items:
+                    type: object
+              required:
+                - subjectId
+                - title
+                - dueDate
+                - maxMarks
+      responses:
+        '201':
+          description: Assignment created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Assignment'
+
+  /assignments/{id}/submit:
+    post:
+      tags:
+        - Assignments
+      summary: Submit assignment
+      description: Submit an assignment (Students only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                remarks:
+                  type: string
+      responses:
+        '201':
+          description: Assignment submitted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  submittedAt:
+                    type: string
+                    format: date-time
+                  files:
+                    type: array
+                    items:
+                      type: object
+
+  /assignments/submissions/{submissionId}/grade:
+    post:
+      tags:
+        - Assignments
+      summary: Grade assignment
+      description: Grade a student submission (Faculty only)
+      parameters:
+        - name: submissionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                marksObtained:
+                  type: integer
+                feedback:
+                  type: string
+              required:
+                - marksObtained
+      responses:
+        '200':
+          description: Assignment graded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  marksObtained:
+                    type: integer
+                  feedback:
+                    type: string
+                  gradedAt:
+                    type: string
+                    format: date-time
+
+  # ==================== NOTICES ====================
+  /notices:
+    get:
+      tags:
+        - Notices
+      summary: List notices
+      description: Get notices for current user
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+        - name: priority
+          in: query
+          schema:
+            type: string
+            enum: [low, normal, high, urgent]
+      responses:
+        '200':
+          description: Notices list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notice'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+
+    post:
+      tags:
+        - Notices
+      summary: Create notice
+      description: Create a new notice (Faculty/Admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                content:
+                  type: string
+                priority:
+                  type: string
+                  enum: [low, normal, high, urgent]
+                targetAudience:
+                  type: string
+                  enum: [all, students, faculty, department, course]
+                publishDate:
+                  type: string
+                  format: date
+                expiryDate:
+                  type: string
+                  format: date
+              required:
+                - title
+                - content
+                - publishDate
+      responses:
+        '201':
+          description: Notice created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notice'
+
+  # ==================== CHATBOT ====================
+  /chatbot/conversations:
+    post:
+      tags:
+        - Chatbot
+      summary: Start conversation
+      description: Start a new chatbot conversation
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                language:
+                  type: string
+                  enum: [en, hi, es, fr]
+                  default: en
+      responses:
+        '201':
+          description: Conversation started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  conversationId:
+                    type: string
+                    format: uuid
+                  sessionId:
+                    type: string
+
+  /chatbot/conversations/{conversationId}/messages:
+    post:
+      tags:
+        - Chatbot
+      summary: Send message
+      description: Send a message to the chatbot
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                message:
+                  type: string
+              required:
+                - message
+      responses:
+        '200':
+          description: Bot response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  userMessage:
+                    $ref: '#/components/schemas/ChatMessage'
+                  botResponse:
+                    $ref: '#/components/schemas/ChatMessage'
+
+    get:
+      tags:
+        - Chatbot
+      summary: Get conversation history
+      description: Retrieve message history for a conversation
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Conversation history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ChatMessage'
+
+  /chatbot/kb/articles:
+    get:
+      tags:
+        - Chatbot
+      summary: List KB articles
+      description: Get knowledge base articles (Admin only)
+      parameters:
+        - name: categoryId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: language
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: KB articles list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+
+    post:
+      tags:
+        - Chatbot
+      summary: Create KB article
+      description: Create knowledge base article (Admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                categoryId:
+                  type: string
+                  format: uuid
+                title:
+                  type: string
+                content:
+                  type: string
+                language:
+                  type: string
+                tags:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - title
+                - content
+      responses:
+        '201':
+          description: Article created
+
+  # ==================== FILE UPLOADS ====================
+  /files/upload:
+    post:
+      tags:
+        - Files
+      summary: Upload file
+      description: Upload a file to S3
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                category:
+                  type: string
+                  enum: [assignment, profile, document, syllabus]
+              required:
+                - file
+                - category
+      responses:
+        '201':
+          description: File uploaded
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  fileId:
+                    type: string
+                  url:
+                    type: string
+                    format: uri
+                  fileName:
+                    type: string
+                  fileSize:
+                    type: integer
+                  mimeType:
+                    type: string
+
+  /files/{fileId}:
+    get:
+      tags:
+        - Files
+      summary: Get file URL
+      description: Get a pre-signed URL for file access
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Pre-signed URL
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                    format: uri
+                  expiresIn:
+                    type: integer
+                    description: Seconds until expiration
+
+    delete:
+      tags:
+        - Files
+      summary: Delete file
+      description: Delete a file from S3
+      parameters:
+        - name: fileId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: File deleted
+
+  # ==================== DEPARTMENTS ====================
+  /departments:
+    get:
+      tags:
+        - Departments
+      summary: List departments
+      responses:
+        '200':
+          description: Departments list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Department'
+
+    post:
+      tags:
+        - Departments
+      summary: Create department
+      description: Create a new department (Admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                code:
+                  type: string
+                name:
+                  type: string
+                description:
+                  type: string
+              required:
+                - code
+                - name
+      responses:
+        '201':
+          description: Department created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Department'
+
+  # ==================== COURSES ====================
+  /courses:
+    get:
+      tags:
+        - Courses
+      summary: List courses
+      parameters:
+        - name: departmentId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Courses list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Course'
+
+  # ==================== SUBJECTS ====================
+  /subjects:
+    get:
+      tags:
+        - Subjects
+      summary: List subjects
+      parameters:
+        - name: courseId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: year
+          in: query
+          schema:
+            type: integer
+        - name: semester
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Subjects list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Subject'
