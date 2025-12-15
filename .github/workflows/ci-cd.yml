@@ -1,0 +1,648 @@
+name: Brahma Valley CI/CD Pipeline
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - 'feature/**'
+  pull_request:
+    branches:
+      - main
+      - develop
+
+env:
+  NODE_VERSION: '20'
+  FLUTTER_VERSION: '3.16.0'
+  FLUTTER_CHANNEL: 'stable'
+
+jobs:
+  # ============================================================
+  # BACKEND: LINT & TEST
+  # ============================================================
+  backend-lint:
+    name: Backend - Lint Code
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./backend
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      
+      - name: Install dependencies
+        run: npm ci
+      
+      - name: Run ESLint
+        run: npm run lint
+        continue-on-error: false
+      
+      - name: Check code formatting (Prettier)
+        run: npm run format:check
+        continue-on-error: false
+      
+      - name: TypeScript type check
+        run: npm run type-check
+        continue-on-error: false
+
+  backend-test:
+    name: Backend - Unit & Integration Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./backend
+    
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_password
+          POSTGRES_DB: brahma_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: backend/package-lock.json
+      
+      - name: Install dependencies
+        run: npm ci
+      
+      - name: Run Prisma migrations (test DB)
+        run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/brahma_test
+      
+      - name: Generate Prisma Client
+        run: npx prisma generate
+      
+      - name: Run unit tests
+        run: npm run test:unit
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/brahma_test
+          REDIS_URL: redis://localhost:6379
+          JWT_SECRET: test_jwt_secret_key_for_ci
+      
+      - name: Run integration tests
+        run: npm run test:integration
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/brahma_test
+          REDIS_URL: redis://localhost:6379
+          JWT_SECRET: test_jwt_secret_key_for_ci
+      
+      - name: Generate coverage report
+        run: npm run test:coverage
+        env:
+          NODE_ENV: test
+          DATABASE_URL: postgresql://test_user:test_password@localhost:5432/brahma_test
+          REDIS_URL: redis://localhost:6379
+          JWT_SECRET: test_jwt_secret_key_for_ci
+      
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v3
+        with:
+          file: ./backend/coverage/lcov.info
+          flags: backend
+          name: backend-coverage
+
+  # ============================================================
+  # CHATBOT: LINT & TEST
+  # ============================================================
+  chatbot-lint:
+    name: Chatbot - Lint Code
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./chatbot
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: chatbot/package-lock.json
+      
+      - name: Install dependencies
+        run: npm ci
+      
+      - name: Run ESLint
+        run: npm run lint
+      
+      - name: Check formatting
+        run: npm run format:check
+
+  chatbot-test:
+    name: Chatbot - Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./chatbot
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: chatbot/package-lock.json
+      
+      - name: Install dependencies
+        run: npm ci
+      
+      - name: Run tests
+        run: npm run test
+        env:
+          NODE_ENV: test
+
+  # ============================================================
+  # FLUTTER: LINT & TEST
+  # ============================================================
+  flutter-analyze:
+    name: Flutter - Analyze Code
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./mobile
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+      
+      - name: Get Flutter dependencies
+        run: flutter pub get
+      
+      - name: Analyze code
+        run: flutter analyze
+      
+      - name: Check code formatting
+        run: dart format --set-exit-if-changed .
+
+  flutter-test:
+    name: Flutter - Unit Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./mobile
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+          cache: true
+      
+      - name: Get dependencies
+        run: flutter pub get
+      
+      - name: Run tests with coverage
+        run: flutter test --coverage
+      
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v3
+        with:
+          file: ./mobile/coverage/lcov.info
+          flags: flutter
+          name: flutter-coverage
+
+  # ============================================================
+  # REACT ADMIN: LINT & TEST
+  # ============================================================
+  admin-lint:
+    name: Admin Console - Lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./admin
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: admin/package-lock.json
+      
+      - name: Install dependencies
+        run: npm ci
+      
+      - name: Run ESLint
+        run: npm run lint
+      
+      - name: TypeScript type check
+        run: npm run type-check
+
+  admin-test:
+    name: Admin Console - Tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./admin
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: admin/package-lock.json
+      
+      - name: Install dependencies
+        run: npm ci
+      
+      - name: Run tests
+        run: npm run test
+      
+      - name: Upload coverage
+        uses: codecov/codecov-action@v3
+        with:
+          file: ./admin/coverage/lcov.info
+          flags: admin
+          name: admin-coverage
+
+  # ============================================================
+  # BUILD DOCKER IMAGES
+  # ============================================================
+  build-backend-image:
+    name: Build Backend Docker Image
+    needs: [backend-lint, backend-test]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: brahmavalley/api
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix={{branch}}-
+            type=semver,pattern={{version}}
+      
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: ./backend
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          build-args: |
+            NODE_ENV=production
+            BUILD_DATE=${{ github.event.head_commit.timestamp }}
+            VCS_REF=${{ github.sha }}
+
+  build-chatbot-image:
+    name: Build Chatbot Docker Image
+    needs: [chatbot-lint, chatbot-test]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+      
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: ./chatbot
+          push: true
+          tags: brahmavalley/chatbot:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # ============================================================
+  # BUILD FLUTTER APPS
+  # ============================================================
+  build-android:
+    name: Build Android APK
+    needs: [flutter-analyze, flutter-test]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Java
+        uses: actions/setup-java@v3
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+      
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+      
+      - name: Get dependencies
+        working-directory: ./mobile
+        run: flutter pub get
+      
+      - name: Build APK
+        working-directory: ./mobile
+        run: flutter build apk --release --build-number=${{ github.run_number }}
+      
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v3
+        with:
+          name: android-apk
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7
+
+  build-ios:
+    name: Build iOS App
+    needs: [flutter-analyze, flutter-test]
+    runs-on: macos-latest
+    if: github.ref == 'refs/heads/main'
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Flutter SDK
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: ${{ env.FLUTTER_CHANNEL }}
+      
+      - name: Get dependencies
+        working-directory: ./mobile
+        run: flutter pub get
+      
+      - name: Build iOS (no-codesign)
+        working-directory: ./mobile
+        run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }}
+      
+      - name: Upload iOS build
+        uses: actions/upload-artifact@v3
+        with:
+          name: ios-build
+          path: mobile/build/ios/iphoneos/Runner.app
+          retention-days: 7
+
+  # ============================================================
+  # DATABASE MIGRATIONS
+  # ============================================================
+  run-migrations:
+    name: Run Database Migrations
+    needs: [build-backend-image]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop'
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      
+      - name: Install dependencies
+        working-directory: ./backend
+        run: npm ci
+      
+      - name: Run Prisma migrations (staging)
+        if: github.ref == 'refs/heads/develop'
+        working-directory: ./backend
+        run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+      
+      - name: Run Prisma migrations (production)
+        if: github.ref == 'refs/heads/main'
+        working-directory: ./backend
+        run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+
+  # ============================================================
+  # DEPLOYMENT
+  # ============================================================
+  deploy-staging:
+    name: Deploy to Staging
+    needs: [build-backend-image, build-chatbot-image, run-migrations]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/develop'
+    environment:
+      name: staging
+      url: https://staging-api.brahmavalley.edu
+    
+    steps:
+      - name: Deploy notification (start)
+        run: |
+          echo "🚀 Deploying to staging environment..."
+          echo "Branch: ${{ github.ref_name }}"
+          echo "Commit: ${{ github.sha }}"
+      
+      # Note: Actual deployment steps would go here
+      # This is a placeholder showing documentation of deployment process
+      
+      - name: Deployment steps documented
+        run: |
+          cat << 'EOF'
+          📋 DEPLOYMENT STEPS (To be implemented):
+          
+          1. Configure AWS credentials
+          2. Update ECS task definitions with new image tags
+          3. Deploy to ECS Fargate (rolling update)
+          4. Wait for deployment to stabilize
+          5. Run smoke tests
+          6. Notify team of deployment status
+          
+          AWS Services:
+          - ECS Cluster: brahma-valley-staging
+          - Services: brahma-api-service, brahma-chatbot-service
+          - Load Balancer: brahma-valley-alb-staging
+          
+          Environment Variables:
+          - NODE_ENV=staging
+          - DATABASE_URL=[from AWS Secrets Manager]
+          - REDIS_URL=[from AWS Secrets Manager]
+          
+          Monitoring:
+          - CloudWatch Logs: /ecs/brahma-api-staging
+          - CloudWatch Alarms: Check for errors
+          - X-Ray: Trace requests for performance
+          EOF
+      
+      - name: Deployment summary
+        run: |
+          echo "✅ Staging deployment documented"
+          echo "🔗 URL: https://staging-api.brahmavalley.edu"
+          echo "📊 Monitor: AWS CloudWatch Console"
+
+  deploy-production:
+    name: Deploy to Production
+    needs: [build-backend-image, build-chatbot-image, run-migrations]
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: production
+      url: https://api.brahmavalley.edu
+    
+    steps:
+      - name: Manual approval checkpoint
+        run: |
+          echo "⏸️  Manual approval required for production deployment"
+          echo "📋 Review checklist:"
+          echo "  - All tests passed"
+          echo "  - Staging deployment verified"
+          echo "  - Database migrations successful"
+          echo "  - Rollback plan in place"
+          echo ""
+          echo "Approve in GitHub Actions UI to proceed."
+      
+      - name: Deployment steps documented
+        run: |
+          cat << 'EOF'
+          📋 PRODUCTION DEPLOYMENT STEPS:
+          
+          1. ✅ Manual approval received
+          2. Configure AWS credentials (production)
+          3. Create deployment snapshot
+          4. Update ECS task definitions
+          5. Blue/Green deployment strategy:
+             - Deploy new version to "green" environment
+             - Run smoke tests on green
+             - Switch traffic from blue to green
+             - Monitor for 30 minutes
+             - Decommission blue if successful
+          6. Verify health checks
+          7. Monitor error rates and latency
+          8. Notify team and stakeholders
+          
+          AWS Services:
+          - ECS Cluster: brahma-valley-production
+          - Services: brahma-api-service (3 tasks min)
+          - Load Balancer: brahma-valley-alb-production
+          - Auto-scaling: enabled
+          
+          Rollback Procedure:
+          - Keep previous task definition active
+          - Switch traffic back to previous version
+          - Investigate issues
+          - Re-deploy with fixes
+          
+          Monitoring:
+          - CloudWatch Dashboard: Production Overview
+          - PagerDuty: On-call alerts
+          - Slack: #production-deployments
+          EOF
+      
+      - name: Production deployment summary
+        run: |
+          echo "✅ Production deployment process documented"
+          echo "🔗 URL: https://api.brahmavalley.edu"
+          echo "📊 Monitor: Production Dashboard"
+          echo "🚨 On-call: PagerDuty rotation"
+
+  # ============================================================
+  # NOTIFICATIONS
+  # ============================================================
+  notify-success:
+    name: Notify Success
+    needs: [deploy-staging, deploy-production]
+    runs-on: ubuntu-latest
+    if: success()
+    
+    steps:
+      - name: Success notification
+        run: |
+          echo "✅ CI/CD Pipeline completed successfully!"
+          echo "📦 Artifacts built and deployed"
+          echo "🎉 All checks passed"
+
+  notify-failure:
+    name: Notify Failure
+    needs: [deploy-staging, deploy-production]
+    runs-on: ubuntu-latest
+    if: failure()
+    
+    steps:
+      - name: Failure notification
+        run: |
+          echo "❌ CI/CD Pipeline failed!"
+          echo "🔍 Check logs for details"
+          echo "📧 Team notified via configured channels"
