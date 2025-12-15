@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  # Development PostgreSQL Database
+  postgres-dev:
+    image: postgres:15-alpine
+    container_name: student-mgmt-db-dev
+    environment:
+      POSTGRES_DB: student_management_dev
+      POSTGRES_USER: student_user
+      POSTGRES_PASSWORD: student_password
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_dev_data:/var/lib/postgresql/data
+    networks:
+      - student-mgmt-dev-network
+
+  # Redis for development
+  redis-dev:
+    image: redis:7-alpine
+    container_name: student-mgmt-redis-dev
+    ports:
+      - "6380:6379"
+    networks:
+      - student-mgmt-dev-network
+
+  # Application with hot reload
+  app-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    container_name: student-mgmt-api-dev
+    environment:
+      - NODE_ENV=development
+      - DATABASE_URL=postgresql://student_user:student_password@postgres-dev:5432/student_management_dev
+      - JWT_SECRET=dev-jwt-secret
+      - JWT_REFRESH_SECRET=dev-refresh-secret
+      - API_PORT=3000
+    ports:
+      - "3001:3000"
+    depends_on:
+      - postgres-dev
+      - redis-dev
+    networks:
+      - student-mgmt-dev-network
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - uploads_dev:/app/uploads
+
+    # Mount source code for hot reload
+    command: npm run start:dev
+
+volumes:
+  postgres_dev_data:
+  uploads_dev:
+
+networks:
+  student-mgmt-dev-network:
+    driver: bridge
