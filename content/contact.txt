@@ -1,0 +1,127 @@
+FITNESS HUB BAHRAIN - CONTACT PAGE CONTENT
+===========================================
+
+HERO SECTION
+------------
+Title: Get In Touch
+Subtitle: We're here to answer your questions and help you get started
+
+CONTACT METHODS
+---------------
+
+Call Us
+Speak with our team directly
+Phone: +973 1234 5678
+Hours: Monday - Saturday: 8:00 AM - 8:00 PM | Sunday: 10:00 AM - 6:00 PM
+
+Email Us
+Send us your questions
+Email: info@fitnesshub.bh
+Response Time: We respond within 24 hours
+
+Live Chat
+Instant messaging support
+Available on our app
+Hours: Monday - Friday: 9:00 AM - 7:00 PM
+
+CONTACT FORM FIELDS
+-------------------
+- First Name (required)
+- Last Name (required)
+- Email Address (required)
+- Phone Number (required)
+- I'm Interested In (dropdown):
+  * Membership Information
+  * Free Trial
+  * Facility Tour
+  * Personal Training
+  * Corporate Membership
+  * Group Classes
+  * Nutrition Counseling
+  * Other
+- Message (required)
+- Preferred Contact Method (dropdown):
+  * Email
+  * Phone
+  * WhatsApp
+
+VISIT US
+--------
+
+Our Location
+Fitness Hub Bahrain
+Building 123, Road 456
+Seef District
+Manama, Bahrain
+
+Opening Hours
+Monday - Friday: 5:00 AM - 11:00 PM
+Saturday - Sunday: 6:00 AM - 10:00 PM
+Public Holidays: 7:00 AM - 9:00 PM
+
+Phone
+Main: +973 1234 5678
+WhatsApp: +973 3333 4444
+Emergency: +973 9999 0000
+
+Email
+General: info@fitnesshub.bh
+Membership: membership@fitnesshub.bh
+Support: support@fitnesshub.bh
+
+DIRECTIONS
+----------
+
+Easy Access
+Located just off Sheikh Khalifa Bin Salman Highway with clear signage
+
+Free Parking
+Spacious parking lot with 150+ spots. VIP parking for Elite members
+
+Public Transport
+Bus routes 11, 22, and 33 stop within 2 minutes walking distance
+
+FREQUENTLY ASKED QUESTIONS
+--------------------------
+
+How do I sign up for a membership?
+Visit us in person for a facility tour, or complete our online inquiry form. Our membership team will guide you through the options and help you choose the best plan for your goals.
+
+Do you offer free trials?
+Yes! We offer a complimentary 3-day trial pass. Contact us to schedule your trial and experience our facilities, classes, and community.
+
+What should I bring for my first visit?
+Bring comfortable workout clothes, athletic shoes, a water bottle, and a valid ID. We provide towels, and lockers are available for your belongings.
+
+Is personal training included in membership?
+Personal training is included in our Elite membership (4 sessions per month). Other members can purchase personal training packages separately at discounted rates.
+
+What are your cancellation policies?
+Month-to-month memberships require 30 days notice for cancellation. Annual memberships have specific terms outlined in your contract. Contact our membership team for details.
+
+Do you have changing rooms and showers?
+Yes! We have spacious, modern locker rooms with private showers, complimentary towel service, and grooming amenities for your convenience.
+
+Can I bring a friend to work out?
+Premium and Elite members receive monthly guest passes. Basic members can purchase day passes for guests at BD 8 per visit.
+
+How do I book group classes?
+Download our mobile app to view the schedule and reserve your spot in any class. You can also book at the front desk or call us directly.
+
+QUICK ACTIONS
+-------------
+
+Book a Free Trial
+Experience Fitness Hub with a complimentary 3-day trial pass
+
+Schedule a Tour
+Get a guided walkthrough of our facilities and meet our team
+
+Speak with a Trainer
+Discuss your goals and find the perfect program for you
+
+FINAL CTA
+---------
+Heading: Ready to Start Your Transformation?
+Text: Join Bahrain's premier fitness community today!
+CTAs: View Membership Plans | Call +973 1234 5678
